@@ -59,8 +59,40 @@ jobs:
 
       - name: Install Tailscale
         run: |
+          
+      - name: Install Tailscale
+        shell: powershell
+        run: |
           $tsUrl = "https://pkgs.tailscale.com/stable/tailscale-setup-1.82.0-amd64.msi"
-          $installerPath = "$env:TEMP	ailscale.msi"
+          $installerPath = Join-Path $env:TEMP "tailscale.msi"
+
+          Write-Host "Downloading Tailscale..."
+
+          Invoke-WebRequest -Uri $tsUrl -OutFile $installerPath -ErrorAction Stop
+
+          if (!(Test-Path $installerPath)) {
+              throw "Tailscale installer was not downloaded."
+          }
+
+          Write-Host "Installing Tailscale..."
+
+          $process = Start-Process msiexec.exe `
+            -ArgumentList "/i `"$installerPath`" /qn /norestart /L*v `"$env:TEMP\tailscale-install.log`"" `
+            -Wait -PassThru
+
+          if ($process.ExitCode -ne 0) {
+              Get-Content "$env:TEMP\tailscale-install.log" -Tail 40
+              throw "Tailscale installation failed. Exit code: $($process.ExitCode)"
+          }
+
+          $tsExe = "$env:ProgramFiles\Tailscale\tailscale.exe"
+
+          if (!(Test-Path $tsExe)) {
+              throw "Tailscale executable not found."
+          }
+
+          Write-Host "Tailscale installed successfully!"
+          
           
           Invoke-WebRequest -Uri $tsUrl -OutFile $installerPath
           Start-Process msiexec.exe -ArgumentList "/i", "`"$installerPath`"", "/quiet", "/norestart" -Wait
